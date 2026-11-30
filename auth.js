@@ -25,7 +25,9 @@ form.addEventListener('submit', async (event) => {
             });
 
         if (error) {
-            throw new Error('E-mail ou senha inválidos.');
+    console.error(error);
+    throw new Error(error.message);
+}
         }
 
         const { data: profile, error: profileError } =
