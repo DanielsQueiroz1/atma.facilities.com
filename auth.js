@@ -25,9 +25,7 @@ form.addEventListener('submit', async (event) => {
             });
 
         if (error) {
-    console.error(error);
-    throw new Error(error.message);
-}
+            throw new Error(error.message);
         }
 
         const { data: profile, error: profileError } =
@@ -38,32 +36,19 @@ form.addEventListener('submit', async (event) => {
                 .single();
 
         if (profileError || !profile) {
-
             await supabase.auth.signOut();
-
-            throw new Error(
-                'Usuário sem perfil autorizado.'
-            );
+            throw new Error('Perfil não encontrado.');
         }
 
-        const roles = {
-            manager: 'Gestor',
-            technician: 'Técnico',
-            client: 'Cliente'
-        };
-
-        if (!roles[profile.role]) {
+        if (!['manager', 'technician', 'client'].includes(profile.role)) {
             await supabase.auth.signOut();
             throw new Error('Perfil não autorizado.');
         }
 
         message.style.color = '#16803c';
+        message.textContent = 'Login realizado com sucesso!';
 
-        message.textContent =
-            'Login realizado! Bem-vindo, ' +
-            profile.full_name +
-            ' | Perfil: ' +
-            roles[profile.role];
+        window.location.replace('./index.html');
 
     } catch (error) {
 
