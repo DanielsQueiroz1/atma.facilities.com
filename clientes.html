@@ -1,0 +1,689 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATMA Facilities | Clientes</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    margin: 0;
+    background: #f2f5f8;
+    color: #263445;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.sidebar {
+    width: 245px;
+    height: 100vh;
+    position: fixed;
+    background: #142d45;
+    color: white;
+    padding: 25px 15px;
+    overflow-y: auto;
+}
+
+.logo {
+    padding: 10px 15px 25px;
+    border-bottom: 1px solid #ffffff25;
+    margin-bottom: 20px;
+}
+
+.logo h1 {
+    margin: 0;
+    font-size: 30px;
+}
+
+.logo p {
+    font-size: 12px;
+    letter-spacing: 4px;
+    color: #c5d8e8;
+}
+
+.menu a,
+.menu button {
+    display: block;
+    width: 100%;
+    padding: 14px 15px;
+    margin-bottom: 5px;
+    text-align: left;
+    text-decoration: none;
+    color: #d5e3ef;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.menu .active,
+.menu a:hover {
+    background: #285b80;
+    color: white;
+}
+
+.menu button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+#logout {
+    background: #a82b36;
+    margin-top: 25px;
+}
+
+.main {
+    margin-left: 245px;
+}
+
+.topbar {
+    background: white;
+    padding: 20px 30px;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #e0e5eb;
+}
+
+.content {
+    padding: 30px;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin: 25px 0;
+}
+
+.card,
+.panel {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 3px 10px #00000008;
+    margin-bottom: 20px;
+}
+
+.card p {
+    color: #718096;
+    margin: 0;
+}
+
+.card h2 {
+    font-size: 32px;
+    margin-bottom: 0;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+}
+
+label {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 7px;
+}
+
+input,
+textarea,
+select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccd5df;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+textarea {
+    min-height: 90px;
+}
+
+.full {
+    grid-column: 1 / -1;
+}
+
+.primary {
+    background: #285b80;
+    color: white;
+    border: none;
+    padding: 13px 22px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.primary:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th, td {
+    padding: 14px;
+    border-bottom: 1px solid #e0e5eb;
+    text-align: left;
+    font-size: 14px;
+}
+
+th {
+    background: #f2f5f8;
+}
+
+.edit {
+    background: #285b80;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+#message {
+    margin-top: 15px;
+}
+
+@media(max-width: 750px) {
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+    }
+
+    .main {
+        margin-left: 0;
+    }
+
+    .content {
+        padding: 15px;
+    }
+
+    .form-grid,
+    .cards {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<p id="loading" style="padding:25px">
+    Validando acesso...
+</p>
+
+<div id="app" hidden>
+
+<aside class="sidebar">
+
+    <div class="logo">
+        <h1>ATMA</h1>
+        <p>FACILITIES</p>
+    </div>
+
+    <nav class="menu">
+        <a href="./index.html">Dashboard</a>
+        <button disabled>Ordens de Serviço</button>
+        <button disabled>Equipamentos</button>
+        <button disabled>Preventivas</button>
+        <button disabled>Checklists</button>
+        <button disabled>Relatórios</button>
+        <button disabled>Histórico</button>
+        <a class="active" href="./clientes.html">Clientes</a>
+        <button disabled>Usuários</button>
+        <button disabled>Configurações</button>
+        <button id="logout">Sair do sistema</button>
+    </nav>
+
+</aside>
+
+<main class="main">
+
+<header class="topbar">
+    <strong>Gestão de clientes</strong>
+    <span id="userName"></span>
+</header>
+
+<section class="content">
+
+<h1>Clientes</h1>
+<p>Gerencie os clientes da sua organização.</p>
+
+<div class="cards">
+    <div class="card">
+        <p>Total de clientes</p>
+        <h2 id="total">—</h2>
+    </div>
+
+    <div class="card">
+        <p>Clientes ativos</p>
+        <h2 id="active">—</h2>
+    </div>
+
+    <div class="card">
+        <p>Clientes inativos</p>
+        <h2 id="inactive">—</h2>
+    </div>
+</div>
+
+<div class="panel" id="formPanel" hidden>
+
+<h2 id="formTitle">Novo cliente</h2>
+
+<form id="customerForm">
+
+<div class="form-grid">
+
+    <div>
+        <label>Razão social *</label>
+        <input id="name" required>
+    </div>
+
+    <div>
+        <label>Nome fantasia</label>
+        <input id="trade_name">
+    </div>
+
+    <div>
+        <label>CNPJ</label>
+        <input id="cnpj" maxlength="18">
+    </div>
+
+    <div>
+        <label>Responsável</label>
+        <input id="contact_name">
+    </div>
+
+    <div>
+        <label>Telefone</label>
+        <input id="phone" type="tel">
+    </div>
+
+    <div>
+        <label>E-mail</label>
+        <input id="email" type="email">
+    </div>
+
+    <div class="full">
+        <label>Endereço</label>
+        <input id="address">
+    </div>
+
+    <div>
+        <label>Cidade</label>
+        <input id="city">
+    </div>
+
+    <div>
+        <label>Estado</label>
+        <input id="state" maxlength="2">
+    </div>
+
+    <div>
+        <label>Status</label>
+        <select id="customerActive">
+            <option value="true">Ativo</option>
+            <option value="false">Inativo</option>
+        </select>
+    </div>
+
+    <div class="full">
+        <label>Observações</label>
+        <textarea id="notes"></textarea>
+    </div>
+
+    <div class="full">
+        <button class="primary" id="saveButton" type="submit">
+            Salvar cliente
+        </button>
+
+        <button type="button" id="cancelEdit" hidden>
+            Cancelar edição
+        </button>
+    </div>
+
+</div>
+
+</form>
+
+</div>
+
+<p id="message" role="status"></p>
+
+<div class="panel">
+
+    <h2>Clientes cadastrados</h2>
+
+    <input id="search" placeholder="Pesquisar cliente...">
+
+    <div class="table-wrap">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Cliente</th>
+                    <th>CNPJ</th>
+                    <th>Cidade</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+
+            <tbody id="customerList"></tbody>
+        </table>
+
+    </div>
+
+</div>
+
+</section>
+</main>
+</div>
+
+<script type="module">
+
+import { supabase } from './supabase.js';
+
+let profile = null;
+let customers = [];
+let editingId = null;
+
+const $ = id => document.getElementById(id);
+
+const fields = [
+    'name',
+    'trade_name',
+    'cnpj',
+    'contact_name',
+    'phone',
+    'email',
+    'address',
+    'city',
+    'state',
+    'notes'
+];
+
+function showMessage(text, success = false) {
+    $('message').textContent = text;
+    $('message').style.color =
+        success ? '#16803c' : '#c0392b';
+}
+
+async function iniciar() {
+
+    const { data, error } =
+        await supabase.auth.getUser();
+
+    if (error || !data.user) {
+        location.replace('./login.html');
+        return;
+    }
+
+    const result = await supabase
+        .from('profiles')
+        .select('full_name, role, organization_id')
+        .eq('id', data.user.id)
+        .single();
+
+    if (
+        result.error ||
+        !result.data ||
+        !['manager', 'technician', 'client']
+            .includes(result.data.role)
+    ) {
+        location.replace('./login.html');
+        return;
+    }
+
+    profile = result.data;
+
+    $('userName').textContent = profile.full_name;
+
+    $('formPanel').hidden =
+        profile.role !== 'manager';
+
+    $('loading').hidden = true;
+    $('app').hidden = false;
+
+    await carregarClientes();
+}
+
+async function carregarClientes() {
+
+    const { data, error } = await supabase
+        .from('customers')
+        .select('*')
+        .eq('organization_id', profile.organization_id)
+        .order('name');
+
+    if (error) {
+        showMessage(error.message);
+        return;
+    }
+
+    customers = data || [];
+
+    $('total').textContent = customers.length;
+
+    $('active').textContent =
+        customers.filter(c => c.active).length;
+
+    $('inactive').textContent =
+        customers.filter(c => !c.active).length;
+
+    renderizarClientes();
+}
+
+function renderizarClientes() {
+
+    const search = $('search').value.toLowerCase();
+
+    const filtered = customers.filter(c =>
+        [c.name, c.trade_name, c.cnpj, c.city]
+            .some(v =>
+                String(v || '').toLowerCase()
+                    .includes(search)
+            )
+    );
+
+    const tbody = $('customerList');
+    tbody.replaceChildren();
+
+    if (!filtered.length) {
+
+        const row = tbody.insertRow();
+        const cell = row.insertCell();
+
+        cell.colSpan = 5;
+        cell.textContent = 'Nenhum cliente encontrado.';
+
+        return;
+    }
+
+    filtered.forEach(customer => {
+
+        const row = tbody.insertRow();
+
+        const values = [
+            customer.name,
+            customer.cnpj || '—',
+            customer.city || '—',
+            customer.active ? 'Ativo' : 'Inativo'
+        ];
+
+        values.forEach(value => {
+            row.insertCell().textContent = value;
+        });
+
+        const actions = row.insertCell();
+
+        if (profile.role === 'manager') {
+
+            const button = document.createElement('button');
+
+            button.textContent = 'Editar';
+            button.className = 'edit';
+
+            button.addEventListener('click', () =>
+                editarCliente(customer)
+            );
+
+            actions.appendChild(button);
+        }
+    });
+}
+
+function editarCliente(customer) {
+
+    editingId = customer.id;
+
+    fields.forEach(field => {
+        $(field).value = customer[field] || '';
+    });
+
+    $('customerActive').value =
+        String(customer.active);
+
+    $('formTitle').textContent = 'Editar cliente';
+    $('cancelEdit').hidden = false;
+
+    $('formPanel').scrollIntoView({
+        behavior: 'smooth'
+    });
+}
+
+function limparFormulario() {
+
+    editingId = null;
+
+    $('customerForm').reset();
+    $('formTitle').textContent = 'Novo cliente';
+    $('cancelEdit').hidden = true;
+}
+
+$('customerForm').addEventListener(
+    'submit',
+    async event => {
+
+        event.preventDefault();
+
+        if (profile?.role !== 'manager') return;
+
+        const payload = {};
+
+        fields.forEach(field => {
+            payload[field] = $(field).value.trim() || null;
+        });
+
+        if (!payload.name) {
+            showMessage('Informe a razão social.');
+            return;
+        }
+
+        payload.active =
+            $('customerActive').value === 'true';
+
+        $('saveButton').disabled = true;
+
+        try {
+
+            let result;
+
+            if (editingId) {
+
+                result = await supabase
+                    .from('customers')
+                    .update(payload)
+                    .eq('id', editingId)
+                    .eq(
+                        'organization_id',
+                        profile.organization_id
+                    )
+                    .select('id')
+                    .single();
+
+            } else {
+
+                payload.organization_id =
+                    profile.organization_id;
+
+                result = await supabase
+                    .from('customers')
+                    .insert(payload)
+                    .select('id')
+                    .single();
+            }
+
+            if (result.error) {
+                throw result.error;
+            }
+
+            limparFormulario();
+
+            showMessage(
+                'Cliente salvo com sucesso!',
+                true
+            );
+
+            await carregarClientes();
+
+        } catch (error) {
+
+            showMessage(error.message);
+
+        } finally {
+
+            $('saveButton').disabled = false;
+        }
+    }
+);
+
+$('search').addEventListener(
+    'input',
+    renderizarClientes
+);
+
+$('cancelEdit').addEventListener(
+    'click',
+    limparFormulario
+);
+
+$('logout').addEventListener('click', async () => {
+
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+        showMessage(error.message);
+        return;
+    }
+
+    location.replace('./login.html');
+});
+
+iniciar().catch(error => {
+    $('loading').textContent =
+        'Erro ao iniciar: ' + error.message;
+});
+
+</script>
+
+</body>
+</html>
