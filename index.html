@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATMA Facilities | Gestão de Manutenção</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f2f5f8;
+            color: #263445;
+        }
+
+        header {
+            background: #142d45;
+            color: white;
+            padding: 22px 30px;
+        }
+
+        header h1 {
+            font-size: 25px;
+        }
+
+        header p {
+            margin-top: 6px;
+            color: #c5d8e8;
+            font-size: 13px;
+        }
+
+        nav {
+            background: white;
+            padding: 16px 30px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        nav a {
+            text-decoration: none;
+            color: #23435f;
+            margin-right: 22px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        main {
+            padding: 30px;
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 18px;
+            margin-top: 25px;
+        }
+
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #0000000b;
+        }
+
+        .card p {
+            color: #667788;
+            font-size: 14px;
+        }
+
+        .card h2 {
+            margin-top: 14px;
+            font-size: 30px;
+            color: #173d5d;
+        }
+
+        .welcome {
+            margin-bottom: 25px;
+        }
+
+        footer {
+            text-align: center;
+            padding: 25px;
+            color: #718096;
+            font-size: 12px;
+        }
+
+        @media(max-width:600px) {
+            main {
+                padding: 18px;
+            }
+
+            nav a {
+                display: inline-block;
+                margin-bottom: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>ATMA Facilities</h1>
+    <p>Gestão inteligente de manutenção</p>
+</header>
+
+<nav>
+    <a href="#">Dashboard</a>
+    <a href="#">Ordens de Serviço</a>
+    <a href="#">Equipamentos</a>
+    <a href="#">Relatórios</a>
+    <a href="#">Histórico</a>
+</nav>
+
+<main>
+
+    <section class="welcome">
+        <h2>Painel de Controle</h2>
+        <p>Bem-vindo ao sistema ATMA Facilities.</p>
+    </section>
+
+    <section class="cards">
+
+        <div class="card">
+            <p>OS Abertas</p>
+            <h2>0</h2>
+        </div>
+
+        <div class="card">
+            <p>OS em andamento</p>
+            <h2>0</h2>
+        </div>
+
+        <div class="card">
+            <p>OS Concluídas</p>
+            <h2>0</h2>
+        </div>
+
+        <div class="card">
+            <p>Equipamentos</p>
+            <h2>0</h2>
+        </div>
+
+    </section>
+
+</main>
+
+<footer>
+    ATMA Facilities © 2026 - Sistema de Gestão de Manutenção
+</footer>
+
+</body>
+</html>
