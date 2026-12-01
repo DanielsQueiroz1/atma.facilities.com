@@ -1,0 +1,838 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATMA Facilities | Checklist</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    background:#f2f5f8;
+    color:#263445;
+    font:15px Arial,sans-serif;
+}
+
+header{
+    background:#142d45;
+    color:white;
+    padding:20px;
+}
+
+header h1{margin:0;font-size:26px}
+header small{letter-spacing:4px}
+
+main{
+    max-width:1000px;
+    margin:auto;
+    padding:20px;
+}
+
+section,.item{
+    background:white;
+    border-radius:12px;
+    padding:24px;
+    margin:18px 0;
+    box-shadow:0 3px 10px #00000008;
+}
+
+h2,h3{margin-top:0}
+a{color:#285b80}
+
+label{
+    display:block;
+    margin:14px 0 7px;
+    font-weight:bold;
+}
+
+textarea,input,select{
+    width:100%;
+    padding:12px;
+    border:1px solid #c5d1df;
+    border-radius:6px;
+    font:inherit;
+    background:white;
+}
+
+textarea{
+    min-height:65px;
+    resize:vertical;
+}
+
+button{
+    background:#285b80;
+    color:white;
+    border:0;
+    padding:12px 18px;
+    border-radius:6px;
+    cursor:pointer;
+    font:inherit;
+}
+
+button:disabled{
+    opacity:.5;
+    cursor:default;
+}
+
+.options{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    margin:15px 0;
+}
+
+.option{
+    background:white;
+    color:#263445;
+    border:1px solid #c5d1df;
+}
+
+.option.selected.compliant{
+    background:#e5f4e9;
+    color:#16803c;
+    border-color:#16803c;
+}
+
+.option.selected.non_compliant{
+    background:#fce8e8;
+    color:#a82b36;
+    border-color:#a82b36;
+}
+
+.option.selected.not_applicable{
+    background:#e2e8f0;
+    color:#475569;
+    border-color:#64748b;
+}
+
+.progress-track{
+    height:12px;
+    background:#e2e8f0;
+    border-radius:20px;
+    overflow:hidden;
+}
+
+#progress-bar{
+    height:100%;
+    width:0;
+    background:#16803c;
+    transition:width .3s;
+}
+
+.measurement{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.tag{
+    background:#edf4fa;
+    padding:14px;
+    border-left:4px solid #285b80;
+    border-radius:6px;
+}
+
+.save-item{margin-top:15px}
+
+.item-status{
+    display:block;
+    margin-top:10px;
+    font-size:13px;
+}
+
+.saved{border-left:4px solid #16803c}
+
+#complete{
+    background:#16803c;
+    width:100%;
+    padding:16px;
+}
+
+#message{white-space:pre-wrap}
+
+[hidden]{display:none!important}
+
+@media(max-width:600px){
+    main{padding:12px}
+    section,.item{padding:16px}
+    .option{padding:12px 5px;font-size:12px}
+    .save-item{width:100%}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>ATMA</h1>
+    <small>FACILITIES</small>
+</header>
+
+<main>
+
+<a id="back" href="./tecnico.html">
+    ← Voltar ao atendimento
+</a>
+
+<h2>Checklist de Climatização</h2>
+
+<p id="message" role="status" aria-live="polite">
+    Validando acesso...
+</p>
+
+<section id="details" hidden>
+    <h2 id="number"></h2>
+    <p id="title"></p>
+    <p id="customer"></p>
+    <p id="equipment"></p>
+
+    <div class="tag">
+        <strong>TAG / Placa de identificação</strong>
+        <p id="tag"></p>
+    </div>
+
+    <p id="technician"></p>
+    <p id="status"></p>
+
+    <button id="start" type="button" hidden>
+        Iniciar checklist
+    </button>
+</section>
+
+<section id="progress" hidden>
+    <h3>Progresso do preenchimento</h3>
+
+    <p id="progress-text">0 de 13 itens</p>
+
+    <div class="progress-track">
+        <div id="progress-bar"></div>
+    </div>
+</section>
+
+<div id="items"></div>
+
+<section id="finish" hidden>
+    <button id="complete" type="button" disabled>
+        Concluir checklist
+    </button>
+</section>
+
+</main>
+
+<script type="module">
+
+import {supabase} from './supabase.js';
+
+const $ = id => document.getElementById(id);
+
+const TEMPLATE_ID =
+    '2ae048ca-48a3-4a3f-8f25-bac71421890a';
+
+let current = null;
+let execution = null;
+let items = [];
+let answers = new Map();
+let dirty = new Set();
+let busy = false;
+
+const controls = new Map();
+
+function message(text,error=false){
+    $('message').textContent = text;
+    $('message').style.color =
+        error ? '#a82b36' : '#16803c';
+}
+
+function check(result){
+    if(result.error) throw result.error;
+    return result.data;
+}
+
+function updateProgress(){
+
+    const completed = items.filter(item => {
+
+        const a = answers.get(item.id);
+
+        if(!a || dirty.has(item.id)) return false;
+
+        if(![
+            'compliant',
+            'non_compliant',
+            'not_applicable'
+        ].includes(a.answer)) return false;
+
+        if(
+            item.requires_measurement &&
+            a.answer !== 'not_applicable'
+        ){
+            return a.measured_value !== null &&
+                   a.measured_value !== undefined &&
+                   Number.isFinite(Number(a.measured_value));
+        }
+
+        return true;
+
+    }).length;
+
+    const total = items.length;
+
+    const percent = total
+        ? Math.round(completed / total * 100)
+        : 0;
+
+    $('progress-text').textContent =
+        `${completed} de ${total} itens salvos (${percent}%)`;
+
+    $('progress-bar').style.width = percent + '%';
+
+    $('complete').disabled =
+        busy ||
+        total === 0 ||
+        completed !== total ||
+        dirty.size > 0 ||
+        execution?.status !== 'draft';
+}
+
+function refreshControls(){
+
+    const locked =
+        busy || execution?.status !== 'draft';
+
+    for(const c of controls.values()){
+
+        for(const button of c.buttons){
+            button.disabled = locked;
+        }
+
+        c.notes.disabled = locked;
+
+        c.measurement.disabled =
+            locked || c.selected() === 'not_applicable';
+
+        c.save.disabled = locked;
+    }
+
+    updateProgress();
+}
+
+async function init(){
+
+    const {data,error} = await supabase.auth.getUser();
+
+    if(error || !data.user){
+        location.replace('./login.html');
+        return;
+    }
+
+    const profile = check(
+        await supabase
+            .from('profiles')
+            .select('id,full_name,role,organization_id')
+            .eq('id',data.user.id)
+            .single()
+    );
+
+    if(profile.role !== 'technician'){
+        message('Página exclusiva para técnicos.',true);
+        return;
+    }
+
+    const requested =
+        new URLSearchParams(location.search).get('id');
+
+    if(!requested){
+        message('Nenhuma ordem de serviço informada.',true);
+        return;
+    }
+
+    current = check(
+        await supabase
+            .from('work_orders')
+            .select(`
+                id,
+                os_number,
+                title,
+                status,
+                customer_id,
+                equipment_id
+            `)
+            .eq('id',requested)
+            .eq('technician_id',profile.id)
+            .eq('organization_id',profile.organization_id)
+            .eq('status','in_progress')
+            .maybeSingle()
+    );
+
+    if(!current){
+        message('OS indisponível para este técnico.',true);
+        return;
+    }
+
+    $('back').href =
+        './atendimento.html?id=' +
+        encodeURIComponent(current.id);
+
+    const customer = check(
+        await supabase
+            .from('customers')
+            .select('name')
+            .eq('id',current.customer_id)
+            .maybeSingle()
+    );
+
+    const equipment = current.equipment_id
+        ? check(
+            await supabase
+                .from('equipment')
+                .select('name,tag')
+                .eq('id',current.equipment_id)
+                .maybeSingle()
+        )
+        : null;
+
+    $('number').textContent =
+        'OS-' + String(current.os_number).padStart(6,'0');
+
+    $('title').textContent = current.title;
+
+    $('customer').textContent =
+        'Cliente: ' + (customer?.name ?? 'Não disponível');
+
+    $('equipment').textContent =
+        'Equipamento: ' +
+        (equipment?.name ?? 'Não informado');
+
+    $('tag').textContent = !current.equipment_id
+        ? 'Equipamento não vinculado'
+        : equipment?.tag?.trim() || 'TAG não cadastrada';
+
+    $('technician').textContent =
+        'Técnico: ' + profile.full_name;
+
+    $('details').hidden = false;
+
+    execution = check(
+        await supabase
+            .from('checklist_executions')
+            .select('id,status,completed_at')
+            .eq('work_order_id',current.id)
+            .eq('template_id',TEMPLATE_ID)
+            .maybeSingle()
+    );
+
+    if(execution){
+
+        await loadChecklist();
+
+    }else{
+
+        $('status').textContent =
+            'Checklist ainda não iniciado';
+
+        $('start').hidden = false;
+
+        message('Clique em Iniciar checklist.');
+
+    }
+}
+
+$('start').addEventListener('click',async()=>{
+
+    $('start').disabled = true;
+
+    try{
+
+        const id = check(
+            await supabase.rpc('start_checklist',{
+                p_work_order_id:current.id,
+                p_template_id:TEMPLATE_ID
+            })
+        );
+
+        execution = check(
+            await supabase
+                .from('checklist_executions')
+                .select('id,status,completed_at')
+                .eq('id',id)
+                .single()
+        );
+
+        await loadChecklist();
+
+        $('start').hidden = true;
+
+    }catch(e){
+
+        message('Erro ao iniciar: ' + e.message,true);
+
+    }finally{
+
+        $('start').disabled = false;
+
+    }
+});
+
+async function loadChecklist(){
+
+    items = check(
+        await supabase
+            .from('checklist_items')
+            .select(`
+                id,
+                question,
+                position,
+                required,
+                requires_measurement,
+                measurement_unit
+            `)
+            .eq('template_id',TEMPLATE_ID)
+            .order('position')
+    );
+
+    const saved = check(
+        await supabase
+            .from('checklist_answers')
+            .select('item_id,answer,notes,measured_value')
+            .eq('execution_id',execution.id)
+    );
+
+    answers = new Map(
+        saved.map(a => [a.item_id,a])
+    );
+
+    dirty.clear();
+    controls.clear();
+
+    $('items').replaceChildren();
+
+    for(const item of items){
+        renderItem(item);
+    }
+
+    $('progress').hidden = false;
+    $('finish').hidden = false;
+    $('start').hidden = true;
+
+    const locked = execution.status !== 'draft';
+
+    $('status').textContent = locked
+        ? 'Checklist concluído'
+        : 'Checklist em preenchimento';
+
+    $('complete').textContent = locked
+        ? 'Checklist concluído'
+        : 'Concluir checklist';
+
+    refreshControls();
+
+    message(
+        locked
+        ? 'Checklist concluído. Edição bloqueada.'
+        : 'Preencha e salve cada item do checklist.'
+    );
+}
+
+function renderItem(item){
+
+    const previous = answers.get(item.id);
+
+    let selected = previous?.answer ?? '';
+
+    const card = document.createElement('div');
+    card.className = 'item';
+
+    if(previous) card.classList.add('saved');
+
+    const title = document.createElement('h3');
+
+    title.textContent =
+        String(item.position).padStart(2,'0') +
+        ' — ' + item.question;
+
+    card.append(title);
+
+    const options = document.createElement('div');
+    options.className = 'options';
+
+    const choices = [
+        ['compliant','Conforme'],
+        ['non_compliant','Não conforme'],
+        ['not_applicable','N/A']
+    ];
+
+    const buttons = [];
+
+    const measurement = document.createElement('input');
+    measurement.type = 'number';
+    measurement.step = '0.001';
+    measurement.placeholder = 'Informe o valor';
+    measurement.value = previous?.measured_value ?? '';
+
+    const notes = document.createElement('textarea');
+    notes.placeholder = 'Observações do técnico...';
+    notes.value = previous?.notes ?? '';
+
+    const itemStatus = document.createElement('span');
+    itemStatus.className = 'item-status';
+
+    itemStatus.textContent = previous
+        ? 'Resposta salva'
+        : 'Aguardando preenchimento';
+
+    function markDirty(){
+
+        dirty.add(item.id);
+        card.classList.remove('saved');
+
+        itemStatus.textContent =
+            'Alterações não salvas';
+
+        updateProgress();
+    }
+
+    function refreshOptions(){
+
+        for(const button of buttons){
+
+            button.classList.toggle(
+                'selected',
+                button.dataset.value === selected
+            );
+
+            button.setAttribute(
+                'aria-pressed',
+                String(button.dataset.value === selected)
+            );
+        }
+
+        measurement.disabled =
+            busy ||
+            execution.status !== 'draft' ||
+            selected === 'not_applicable';
+    }
+
+    for(const [value,label] of choices){
+
+        const button = document.createElement('button');
+
+        button.type = 'button';
+        button.className = 'option ' + value;
+        button.textContent = label;
+        button.dataset.value = value;
+
+        button.onclick = ()=>{
+
+            selected = value;
+
+            if(value === 'not_applicable'){
+                measurement.value = '';
+            }
+
+            refreshOptions();
+            markDirty();
+        };
+
+        buttons.push(button);
+        options.append(button);
+    }
+
+    card.append(options);
+
+    if(item.requires_measurement){
+
+        const label = document.createElement('label');
+        label.textContent = 'Valor da medição';
+
+        measurement.id = 'measurement-' + item.id;
+        label.htmlFor = measurement.id;
+
+        const row = document.createElement('div');
+        row.className = 'measurement';
+
+        const unit = document.createElement('strong');
+        unit.textContent = item.measurement_unit ?? '';
+
+        row.append(measurement,unit);
+
+        card.append(label,row);
+
+        measurement.oninput = markDirty;
+    }
+
+    const notesLabel = document.createElement('label');
+    notesLabel.textContent = 'Observações';
+
+    notes.id = 'notes-' + item.id;
+    notesLabel.htmlFor = notes.id;
+
+    notes.oninput = markDirty;
+
+    card.append(notesLabel,notes);
+
+    const save = document.createElement('button');
+
+    save.type = 'button';
+    save.className = 'save-item';
+    save.textContent = 'Salvar resposta';
+
+    save.onclick = async()=>{
+
+        if(busy || execution.status !== 'draft') return;
+
+        if(!selected){
+
+            itemStatus.textContent =
+                'Selecione uma classificação.';
+
+            return;
+        }
+
+        let measuredValue = null;
+
+        if(
+            item.requires_measurement &&
+            selected !== 'not_applicable'
+        ){
+
+            if(
+                measurement.value.trim() === '' ||
+                !Number.isFinite(Number(measurement.value))
+            ){
+
+                itemStatus.textContent =
+                    'Informe o valor da medição.';
+
+                return;
+            }
+
+            measuredValue = Number(measurement.value);
+        }
+
+        busy = true;
+        refreshControls();
+
+        try{
+
+            check(
+                await supabase.rpc(
+                    'save_checklist_answer',{
+                        p_execution_id:execution.id,
+                        p_item_id:item.id,
+                        p_answer:selected,
+                        p_notes:notes.value,
+                        p_measured_value:measuredValue
+                    }
+                )
+            );
+
+            answers.set(item.id,{
+                item_id:item.id,
+                answer:selected,
+                notes:notes.value,
+                measured_value:measuredValue
+            });
+
+            dirty.delete(item.id);
+
+            card.classList.add('saved');
+
+            itemStatus.textContent =
+                'Resposta salva com sucesso!';
+
+        }catch(e){
+
+            itemStatus.textContent =
+                'Erro ao salvar: ' + e.message;
+
+        }finally{
+
+            busy = false;
+            refreshControls();
+
+        }
+    };
+
+    card.append(save,itemStatus);
+
+    controls.set(item.id,{
+        buttons,
+        notes,
+        measurement,
+        save,
+        selected:()=>selected
+    });
+
+    $('items').append(card);
+
+    refreshOptions();
+}
+
+$('complete').addEventListener('click',async()=>{
+
+    if(
+        busy ||
+        $('complete').disabled ||
+        execution?.status !== 'draft'
+    ) return;
+
+    if(!confirm(
+        'Deseja concluir o checklist? ' +
+        'As respostas não poderão mais ser alteradas.'
+    )) return;
+
+    busy = true;
+    refreshControls();
+
+    try{
+
+        check(
+            await supabase.rpc('complete_checklist',{
+                p_execution_id:execution.id
+            })
+        );
+
+        execution.status = 'completed';
+
+        $('status').textContent = 'Checklist concluído';
+
+        $('complete').textContent = 'Checklist concluído';
+
+        message('Checklist concluído com sucesso!');
+
+    }catch(e){
+
+        message('Erro ao concluir: ' + e.message,true);
+
+    }finally{
+
+        busy = false;
+        refreshControls();
+
+    }
+
+    $('message').scrollIntoView({
+        block:'nearest'
+    });
+});
+
+window.addEventListener('beforeunload',event=>{
+
+    if(dirty.size > 0 || busy){
+
+        event.preventDefault();
+        event.returnValue = '';
+
+    }
+});
+
+init().catch(e=>{
+    message('Erro ao carregar: ' + e.message,true);
+});
+
+</script>
+</body>
+</html>
