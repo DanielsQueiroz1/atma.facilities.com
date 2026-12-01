@@ -358,6 +358,10 @@ h2{
         Salvar rascunho
     </button>
 
+    <button id="submit-report" type="button" style="background:#16803c">
+        Enviar para aprovação
+    </button>
+
 </form>
 
 </main>
@@ -456,6 +460,7 @@ async function loadChecklistStatus(){
                 .select('id,status,completed_at')
                 .eq('work_order_id',current.id)
                 .eq('template_id',TEMPLATE_ID)
+                .eq('is_current',true)
                 .maybeSingle()
         );
 
@@ -623,6 +628,7 @@ async function loadChecklistStatus(){
     }finally{
 
         checklistLoading = false;
+        if(reportLocked) $('checklist-button').disabled = true;
 
     }
 
@@ -632,7 +638,7 @@ async function loadChecklistStatus(){
 
 $('checklist-button').addEventListener('click',()=>{
 
-    if(!current || reportSaving) return;
+    if(!current || reportSaving || reportLocked) return;
 
     if(reportDirty){
 
@@ -974,6 +980,59 @@ $('report').addEventListener('submit',async e=>{
         block:'nearest'
     });
 
+});
+
+/* ENVIAR RELATORIO PARA APROVACAO */
+
+$('submit-report').addEventListener('click', async ()=>{
+    if(!current || reportLocked || reportSaving) return;
+    const payload = {
+        p_work_order_id: current.id,
+        p_diagnosis: $('diagnosis').value.trim(),
+        p_service_description: $('service').value.trim(),
+        p_materials_used: $('materials').value,
+        p_recommendations: $('recommendations').value,
+        p_equipment_condition: $('condition').value
+    };
+    if(!payload.p_diagnosis){
+        message('Preencha o diagnóstico técnico.',true);
+        $('diagnosis').focus();
+        return;
+    }
+    if(!payload.p_service_description){
+        message('Preencha o serviço executado.',true);
+        $('service').focus();
+        return;
+    }
+    if(!['operational','partially_operational','inoperative'].includes(payload.p_equipment_condition)){
+        message('Informe a condição final do equipamento.',true);
+        $('condition').focus();
+        return;
+    }
+    if(!confirm('Enviar relatório para aprovação do gestor?')) return;
+    reportSaving = true;
+    for(const el of $('report').elements) el.disabled = true;
+    let saved = false;
+    try{
+        check(await supabase.rpc('save_maintenance_report',payload));
+        saved = true;
+        reportDirty = false;
+        check(await supabase.rpc('submit_work_order',{
+            p_work_order_id: current.id
+        }));
+        reportLocked = true;
+        current.status = 'waiting_approval';
+        $('status').textContent = 'Status: Aguardando aprovação';
+        $('submit-report').textContent = 'Enviado para aprovação';
+        $('checklist-button').disabled = true;
+        message('Relatório enviado para aprovação com sucesso!');
+    }catch(e){
+        message((saved ? 'Rascunho salvo, mas não foi possível confirmar o envio: ' : 'Não foi possível salvar o relatório: ') + e.message,true);
+    }finally{
+        reportSaving = false;
+        for(const el of $('report').elements) el.disabled = reportLocked;
+        $('message').scrollIntoView({block:'nearest'});
+    }
 });
 
 /* ATUALIZAR AO RETORNAR PARA A PAGINA */
