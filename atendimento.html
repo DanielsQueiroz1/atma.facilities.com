@@ -1,20 +1,1032 @@
+
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ATMA Facilities | Atendimento</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#263445;font:15px Arial,sans-serif}header{background:#142d45;color:white;padding:20px}header h1{margin:0;font-size:26px}header small{letter-spacing:4px}main{max-width:1000px;margin:auto;padding:20px}section,form{background:white;border-radius:12px;padding:24px;margin:18px 0;box-shadow:0 3px 10px #00000008}label{display:block;margin:18px 0 7px;font-weight:bold}textarea,select{width:100%;padding:12px;border:1px solid #c5d1df;border-radius:6px;font:inherit;background:white}textarea{min-height:90px;resize:vertical}button{background:#285b80;color:white;border:0;padding:14px 20px;border-radius:6px;cursor:pointer;font:inherit;margin-top:20px}button:disabled{opacity:.5;cursor:default}a{color:#285b80}#message{white-space:pre-wrap} [hidden]{display:none!important}h2{margin-top:0}@media(max-width:600px){main{padding:12px}section,form{padding:16px}button{width:100%}}
-</style></head><body><header><h1>ATMA</h1><small>FACILITIES</small></header><main><a href="./tecnico.html">← Meus atendimentos</a><h2>Relatório de execução técnica</h2><p id="message" role="status" aria-live="polite">Validando acesso...</p><section id="picker" hidden><label for="order">Selecione uma OS em execução</label><select id="order"></select><button id="open" type="button">Abrir atendimento</button></section><section id="details" hidden><h2 id="number"></h2><p id="title"></p><p id="customer"></p><p id="equipment"></p><p id="technician"></p><p id="started"></p><p id="status"></p></section><form id="report" hidden><label for="diagnosis">Diagnóstico técnico</label><textarea id="diagnosis"></textarea><label for="service">Serviço executado</label><textarea id="service"></textarea><label for="materials">Materiais utilizados</label><textarea id="materials"></textarea><label for="recommendations">Recomendações técnicas</label><textarea id="recommendations"></textarea><label for="condition">Condição do equipamento</label><select id="condition"><option value="pending">Pendente de avaliação</option><option value="operational">Operacional</option><option value="partially_operational">Parcialmente operacional</option><option value="inoperative">Inoperante</option></select><button id="save" type="submit">Salvar rascunho</button></form></main><script type="module">
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATMA Facilities | Atendimento</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    background:#f2f5f8;
+    color:#263445;
+    font:15px Arial,sans-serif;
+}
+
+header{
+    background:#142d45;
+    color:white;
+    padding:20px;
+}
+
+header h1{
+    margin:0;
+    font-size:26px;
+}
+
+header small{
+    letter-spacing:4px;
+}
+
+main{
+    max-width:1000px;
+    margin:auto;
+    padding:20px;
+}
+
+section,form{
+    background:white;
+    border-radius:12px;
+    padding:24px;
+    margin:18px 0;
+    box-shadow:0 3px 10px #00000008;
+}
+
+label{
+    display:block;
+    margin:18px 0 7px;
+    font-weight:bold;
+}
+
+textarea,select{
+    width:100%;
+    padding:12px;
+    border:1px solid #c5d1df;
+    border-radius:6px;
+    font:inherit;
+    background:white;
+}
+
+textarea{
+    min-height:90px;
+    resize:vertical;
+}
+
+button{
+    background:#285b80;
+    color:white;
+    border:0;
+    padding:14px 20px;
+    border-radius:6px;
+    cursor:pointer;
+    font:inherit;
+    margin-top:20px;
+}
+
+button:disabled{
+    opacity:.5;
+    cursor:default;
+}
+
+a{
+    color:#285b80;
+}
+
+h2{
+    margin-top:0;
+}
+
+#message{
+    white-space:pre-wrap;
+}
+
+[hidden]{
+    display:none!important;
+}
+
+/* IDENTIFICACAO DO EQUIPAMENTO */
+
+.tag-box{
+    background:#edf4fa;
+    border-left:4px solid #285b80;
+    padding:14px;
+    border-radius:6px;
+    margin:16px 0;
+}
+
+.tag-box p{
+    margin:8px 0 0;
+}
+
+/* CHECKLIST */
+
+.checklist-heading{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.checklist-heading h2{
+    margin:0;
+}
+
+.badge{
+    display:inline-block;
+    padding:7px 12px;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:bold;
+}
+
+.badge.pending{
+    background:#e2e8f0;
+    color:#475569;
+}
+
+.badge.draft{
+    background:#fff3cd;
+    color:#946200;
+}
+
+.badge.completed{
+    background:#e5f4e9;
+    color:#16803c;
+}
+
+.progress-track{
+    background:#e2e8f0;
+    height:12px;
+    border-radius:20px;
+    overflow:hidden;
+    margin-top:12px;
+}
+
+#checklist-progress-bar{
+    background:#16803c;
+    width:0;
+    height:100%;
+    transition:width .3s;
+}
+
+#checklist-progress-text{
+    color:#64748b;
+    font-size:13px;
+}
+
+#checklist-button{
+    width:100%;
+}
+
+#checklist-description{
+    line-height:1.5;
+}
+
+@media(max-width:600px){
+
+    main{
+        padding:12px;
+    }
+
+    section,form{
+        padding:16px;
+    }
+
+    button{
+        width:100%;
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>ATMA</h1>
+    <small>FACILITIES</small>
+</header>
+
+<main>
+
+<a href="./tecnico.html">
+    ← Meus atendimentos
+</a>
+
+<h2>Relatório de execução técnica</h2>
+
+<p id="message" role="status" aria-live="polite">
+    Validando acesso...
+</p>
+
+<!-- SELECAO DA ORDEM DE SERVICO -->
+
+<section id="picker" hidden>
+
+    <label for="order">
+        Selecione uma OS em execução
+    </label>
+
+    <select id="order"></select>
+
+    <button id="open" type="button">
+        Abrir atendimento
+    </button>
+
+</section>
+
+<!-- DADOS DA ORDEM DE SERVICO -->
+
+<section id="details" hidden>
+
+    <h2 id="number"></h2>
+
+    <p id="title"></p>
+
+    <p id="customer"></p>
+
+    <p id="equipment"></p>
+
+    <div class="tag-box">
+
+        <strong>
+            TAG / Placa de identificação
+        </strong>
+
+        <p id="equipment-tag"></p>
+
+    </div>
+
+    <p id="technician"></p>
+
+    <p id="started"></p>
+
+    <p id="status"></p>
+
+</section>
+
+<!-- MODULO DE CHECKLIST -->
+
+<section id="checklist-panel" hidden>
+
+    <div class="checklist-heading">
+
+        <h2>Checklist de Climatização</h2>
+
+        <span
+            id="checklist-status"
+            class="badge pending">
+            Carregando
+        </span>
+
+    </div>
+
+    <p id="checklist-description">
+        Consultando checklist...
+    </p>
+
+    <div class="progress-track">
+
+        <div id="checklist-progress-bar"></div>
+
+    </div>
+
+    <p id="checklist-progress-text">
+        Consultando progresso...
+    </p>
+
+    <button
+        id="checklist-button"
+        type="button"
+        disabled>
+        Carregando...
+    </button>
+
+</section>
+
+<!-- RELATORIO TECNICO -->
+
+<form id="report" hidden>
+
+    <h2>Relatório técnico</h2>
+
+    <label for="diagnosis">
+        Diagnóstico técnico
+    </label>
+
+    <textarea id="diagnosis"></textarea>
+
+    <label for="service">
+        Serviço executado
+    </label>
+
+    <textarea id="service"></textarea>
+
+    <label for="materials">
+        Materiais utilizados
+    </label>
+
+    <textarea id="materials"></textarea>
+
+    <label for="recommendations">
+        Recomendações técnicas
+    </label>
+
+    <textarea id="recommendations"></textarea>
+
+    <label for="condition">
+        Condição do equipamento
+    </label>
+
+    <select id="condition">
+
+        <option value="pending">
+            Pendente de avaliação
+        </option>
+
+        <option value="operational">
+            Operacional
+        </option>
+
+        <option value="partially_operational">
+            Parcialmente operacional
+        </option>
+
+        <option value="inoperative">
+            Inoperante
+        </option>
+
+    </select>
+
+    <button id="save" type="submit">
+        Salvar rascunho
+    </button>
+
+</form>
+
+</main>
+
+<script type="module">
+
 import {supabase} from './supabase.js';
-const $=id=>document.getElementById(id);let current;
-function message(text,error=false){$('message').textContent=text;$('message').style.color=error?'#a82b36':'#16803c';}
-function check(result){if(result.error)throw result.error;return result.data;}
-async function init(){const {data,error}=await supabase.auth.getUser();if(error||!data.user){location.replace('./login.html');return;}const profile=check(await supabase.from('profiles').select('id,full_name,role,organization_id').eq('id',data.user.id).single());if(profile.role!=='technician'){message('Página exclusiva para técnicos.',true);return;}
-const orders=check(await supabase.from('work_orders').select('id,os_number,title,status,started_at,customer_id,equipment_id').eq('technician_id',profile.id).eq('organization_id',profile.organization_id).eq('status','in_progress').order('os_number',{ascending:false}));
-const requested=new URLSearchParams(location.search).get('id');if(!requested){if(!orders.length){message('Nenhuma OS em execução.');return;}for(const w of orders){const o=document.createElement('option');o.value=w.id;o.textContent=`OS-${String(w.os_number).padStart(6,'0')} — ${w.title}`;$('order').append(o);}$('picker').hidden=false;$('open').onclick=()=>location.href='./atendimento.html?id='+encodeURIComponent($('order').value);message('Selecione o atendimento.');return;}
-current=orders.find(w=>w.id===requested);if(!current){message('OS indisponível para este técnico.',true);return;}
-const customer=check(await supabase.from('customers').select('name').eq('id',current.customer_id).maybeSingle());const equipment=current.equipment_id?check(await supabase.from('equipment').select('name,tag').eq('id',current.equipment_id).maybeSingle()):null;
-const r=check(await supabase.from('maintenance_reports').select('diagnosis,service_description,materials_used,recommendations,equipment_condition,status').eq('work_order_id',current.id).maybeSingle());
-$('number').textContent='OS-'+String(current.os_number).padStart(6,'0');$('title').textContent=current.title;$('customer').textContent='Cliente: '+(customer?.name??'Não disponível');$('equipment').textContent='Equipamento: '+(equipment?.name??'Não informado');$('technician').textContent='Técnico: '+profile.full_name;$('started').textContent='Início: '+(current.started_at?new Date(current.started_at).toLocaleString('pt-BR',{timeZone:'America/Bahia'}):'Não registrado');$('status').textContent='Em execução';
-if(r){$('diagnosis').value=r.diagnosis??'';$('service').value=r.service_description??'';$('materials').value=r.materials_used??'';$('recommendations').value=r.recommendations??'';$('condition').value=r.equipment_condition;}
-$('details').hidden=false;$('report').hidden=false;if(r&&r.status!=='draft'){for(const el of $('report').elements)el.disabled=true;message('Relatório bloqueado para edição.');}else message('Preencha ou atualize o rascunho.');}
-$('report').addEventListener('submit',async e=>{e.preventDefault();if(!current)return;$('save').disabled=true;try{check(await supabase.rpc('save_maintenance_report',{p_work_order_id:current.id,p_diagnosis:$('diagnosis').value,p_service_description:$('service').value,p_materials_used:$('materials').value,p_recommendations:$('recommendations').value,p_equipment_condition:$('condition').value}));message('Rascunho salvo com sucesso!');}catch(e){message('Erro ao salvar: '+e.message,true);}finally{$('save').disabled=false;}$('message').scrollIntoView({block:'nearest'});});
-init().catch(e=>message('Erro ao carregar: '+e.message,true));
-</script></body></html>
+
+const $ = id => document.getElementById(id);
+
+const TEMPLATE_ID =
+    '2ae048ca-48a3-4a3f-8f25-bac71421890a';
+
+let current = null;
+let reportLocked = false;
+let reportDirty = false;
+let reportSaving = false;
+let checklistLoading = false;
+
+function message(text,error=false){
+
+    $('message').textContent = text;
+
+    $('message').style.color =
+        error ? '#a82b36' : '#16803c';
+
+}
+
+function check(result){
+
+    if(result.error) throw result.error;
+
+    return result.data;
+
+}
+
+/* CARREGAMENTO DO CHECKLIST */
+
+async function loadChecklistStatus(){
+
+    if(!current || checklistLoading) return;
+
+    checklistLoading = true;
+
+    $('checklist-panel').hidden = false;
+    $('checklist-button').disabled = true;
+
+    try{
+
+        const template = check(
+            await supabase
+                .from('checklist_templates')
+                .select('id,active')
+                .eq('id',TEMPLATE_ID)
+                .maybeSingle()
+        );
+
+        if(!template){
+
+            $('checklist-status').textContent =
+                'Indisponível';
+
+            $('checklist-status').className =
+                'badge pending';
+
+            $('checklist-description').textContent =
+                'Modelo de checklist não disponível.';
+
+            $('checklist-progress-text').textContent =
+                'Progresso indisponível';
+
+            $('checklist-progress-bar').style.width =
+                '0%';
+
+            $('checklist-button').textContent =
+                'Checklist indisponível';
+
+            return;
+
+        }
+
+        const items = check(
+            await supabase
+                .from('checklist_items')
+                .select(`
+                    id,
+                    required,
+                    requires_measurement
+                `)
+                .eq('template_id',TEMPLATE_ID)
+        );
+
+        const execution = check(
+            await supabase
+                .from('checklist_executions')
+                .select('id,status,completed_at')
+                .eq('work_order_id',current.id)
+                .eq('template_id',TEMPLATE_ID)
+                .maybeSingle()
+        );
+
+        const total = items.length;
+
+        let completed = 0;
+
+        if(execution){
+
+            const answers = check(
+                await supabase
+                    .from('checklist_answers')
+                    .select(`
+                        item_id,
+                        answer,
+                        measured_value
+                    `)
+                    .eq('execution_id',execution.id)
+            );
+
+            const answerMap = new Map(
+                answers.map(a => [a.item_id,a])
+            );
+
+            completed = items.filter(item => {
+
+                const answer =
+                    answerMap.get(item.id);
+
+                if(!answer) return false;
+
+                if(![
+                    'compliant',
+                    'non_compliant',
+                    'not_applicable'
+                ].includes(answer.answer)){
+                    return false;
+                }
+
+                if(
+                    item.requires_measurement &&
+                    answer.answer !== 'not_applicable'
+                ){
+
+                    return (
+                        answer.measured_value !== null &&
+                        answer.measured_value !== undefined &&
+                        Number.isFinite(
+                            Number(answer.measured_value)
+                        )
+                    );
+
+                }
+
+                return true;
+
+            }).length;
+
+        }
+
+        const percent = total
+            ? Math.round(completed / total * 100)
+            : 0;
+
+        $('checklist-progress-bar').style.width =
+            percent + '%';
+
+        $('checklist-progress-text').textContent =
+            `${completed} de ${total} itens salvos (${percent}%)`;
+
+        if(!execution){
+
+            $('checklist-status').textContent =
+                'Não iniciado';
+
+            $('checklist-status').className =
+                'badge pending';
+
+            $('checklist-description').textContent =
+                'O checklist ainda não foi iniciado.';
+
+            $('checklist-button').textContent =
+                'Iniciar checklist';
+
+            $('checklist-button').disabled =
+                !template.active || total === 0;
+
+        }else if(execution.status === 'draft'){
+
+            $('checklist-status').textContent =
+                'Em preenchimento';
+
+            $('checklist-status').className =
+                'badge draft';
+
+            $('checklist-description').textContent =
+                'Continue o preenchimento dos itens pendentes.';
+
+            $('checklist-button').textContent =
+                'Continuar checklist';
+
+            $('checklist-button').disabled = false;
+
+        }else if(execution.status === 'completed'){
+
+            $('checklist-status').textContent =
+                'Concluído';
+
+            $('checklist-status').className =
+                'badge completed';
+
+            $('checklist-description').textContent =
+                execution.completed_at
+                ? 'Concluído em: ' +
+                    new Date(
+                        execution.completed_at
+                    ).toLocaleString('pt-BR',{
+                        timeZone:'America/Bahia'
+                    })
+                : 'Checklist concluído com sucesso.';
+
+            $('checklist-button').textContent =
+                'Visualizar checklist';
+
+            $('checklist-button').disabled = false;
+
+        }else{
+
+            $('checklist-status').textContent =
+                'Status desconhecido';
+
+            $('checklist-status').className =
+                'badge pending';
+
+            $('checklist-description').textContent =
+                'Não foi possível identificar o status.';
+
+            $('checklist-button').textContent =
+                'Checklist indisponível';
+
+        }
+
+    }catch(e){
+
+        $('checklist-status').textContent =
+            'Erro';
+
+        $('checklist-status').className =
+            'badge pending';
+
+        $('checklist-description').textContent =
+            'Erro ao consultar checklist: ' + e.message;
+
+        $('checklist-progress-text').textContent =
+            'Progresso indisponível';
+
+        $('checklist-progress-bar').style.width =
+            '0%';
+
+        $('checklist-button').textContent =
+            'Checklist indisponível';
+
+        $('checklist-button').disabled = true;
+
+    }finally{
+
+        checklistLoading = false;
+
+    }
+
+}
+
+/* ACESSAR CHECKLIST */
+
+$('checklist-button').addEventListener('click',()=>{
+
+    if(!current || reportSaving) return;
+
+    if(reportDirty){
+
+        const proceed = confirm(
+            'Existem alterações não salvas no relatório. ' +
+            'Deseja sair sem salvar?'
+        );
+
+        if(!proceed) return;
+
+        reportDirty = false;
+
+    }
+
+    location.href =
+        './checklists.html?id=' +
+        encodeURIComponent(current.id);
+
+});
+
+/* AUTENTICACAO E CARREGAMENTO DA OS */
+
+async function init(){
+
+    const {data,error} =
+        await supabase.auth.getUser();
+
+    if(error || !data.user){
+
+        location.replace('./login.html');
+
+        return;
+
+    }
+
+    const profile = check(
+        await supabase
+            .from('profiles')
+            .select('id,full_name,role,organization_id')
+            .eq('id',data.user.id)
+            .single()
+    );
+
+    if(profile.role !== 'technician'){
+
+        message(
+            'Página exclusiva para técnicos.',
+            true
+        );
+
+        return;
+
+    }
+
+    const orders = check(
+        await supabase
+            .from('work_orders')
+            .select(`
+                id,
+                os_number,
+                title,
+                status,
+                started_at,
+                customer_id,
+                equipment_id
+            `)
+            .eq('technician_id',profile.id)
+            .eq('organization_id',profile.organization_id)
+            .eq('status','in_progress')
+            .order('os_number',{ascending:false})
+    );
+
+    const requested =
+        new URLSearchParams(
+            location.search
+        ).get('id');
+
+    if(!requested){
+
+        if(!orders.length){
+
+            message('Nenhuma OS em execução.');
+
+            return;
+
+        }
+
+        for(const w of orders){
+
+            const o =
+                document.createElement('option');
+
+            o.value = w.id;
+
+            o.textContent =
+                `OS-${String(w.os_number).padStart(6,'0')} — ${w.title}`;
+
+            $('order').append(o);
+
+        }
+
+        $('picker').hidden = false;
+
+        $('open').onclick = ()=>{
+
+            location.href =
+                './atendimento.html?id=' +
+                encodeURIComponent($('order').value);
+
+        };
+
+        message('Selecione o atendimento.');
+
+        return;
+
+    }
+
+    current = orders.find(
+        w => w.id === requested
+    );
+
+    if(!current){
+
+        message(
+            'OS indisponível para este técnico.',
+            true
+        );
+
+        return;
+
+    }
+
+    const customer = check(
+        await supabase
+            .from('customers')
+            .select('name')
+            .eq('id',current.customer_id)
+            .maybeSingle()
+    );
+
+    const equipment = current.equipment_id
+        ? check(
+            await supabase
+                .from('equipment')
+                .select('name,tag')
+                .eq('id',current.equipment_id)
+                .maybeSingle()
+        )
+        : null;
+
+    const r = check(
+        await supabase
+            .from('maintenance_reports')
+            .select(`
+                diagnosis,
+                service_description,
+                materials_used,
+                recommendations,
+                equipment_condition,
+                status
+            `)
+            .eq('work_order_id',current.id)
+            .maybeSingle()
+    );
+
+    $('number').textContent =
+        'OS-' +
+        String(current.os_number).padStart(6,'0');
+
+    $('title').textContent =
+        current.title;
+
+    $('customer').textContent =
+        'Cliente: ' +
+        (customer?.name ?? 'Não disponível');
+
+    $('equipment').textContent =
+        'Equipamento: ' +
+        (equipment?.name ?? 'Não informado');
+
+    $('equipment-tag').textContent =
+        equipment?.tag?.trim() ||
+        'TAG não cadastrada';
+
+    $('technician').textContent =
+        'Técnico: ' + profile.full_name;
+
+    $('started').textContent =
+        'Início: ' +
+        (
+            current.started_at
+            ? new Date(
+                current.started_at
+              ).toLocaleString('pt-BR',{
+                  timeZone:'America/Bahia'
+              })
+            : 'Não registrado'
+        );
+
+    $('status').textContent =
+        'Status: Em execução';
+
+    if(r){
+
+        $('diagnosis').value =
+            r.diagnosis ?? '';
+
+        $('service').value =
+            r.service_description ?? '';
+
+        $('materials').value =
+            r.materials_used ?? '';
+
+        $('recommendations').value =
+            r.recommendations ?? '';
+
+        $('condition').value =
+            r.equipment_condition ?? 'pending';
+
+    }
+
+    $('details').hidden = false;
+    $('report').hidden = false;
+
+    reportLocked = Boolean(
+        r && r.status !== 'draft'
+    );
+
+    if(reportLocked){
+
+        for(const el of $('report').elements){
+
+            el.disabled = true;
+
+        }
+
+        message(
+            'Relatório bloqueado para edição.'
+        );
+
+    }else{
+
+        message(
+            'Preencha ou atualize o rascunho.'
+        );
+
+    }
+
+    await loadChecklistStatus();
+
+}
+
+/* IDENTIFICAR ALTERACOES NO RELATORIO */
+
+$('report').addEventListener('input',()=>{
+
+    if(!reportLocked){
+
+        reportDirty = true;
+
+    }
+
+});
+
+/* SALVAR RELATORIO TECNICO */
+
+$('report').addEventListener('submit',async e=>{
+
+    e.preventDefault();
+
+    if(!current || reportLocked || reportSaving){
+        return;
+    }
+
+    reportSaving = true;
+
+    const payload = {
+
+        p_work_order_id:current.id,
+
+        p_diagnosis:
+            $('diagnosis').value,
+
+        p_service_description:
+            $('service').value,
+
+        p_materials_used:
+            $('materials').value,
+
+        p_recommendations:
+            $('recommendations').value,
+
+        p_equipment_condition:
+            $('condition').value
+
+    };
+
+    for(const el of $('report').elements){
+
+        el.disabled = true;
+
+    }
+
+    try{
+
+        check(
+            await supabase.rpc(
+                'save_maintenance_report',
+                payload
+            )
+        );
+
+        reportDirty = false;
+
+        message(
+            'Rascunho salvo com sucesso!'
+        );
+
+    }catch(e){
+
+        message(
+            'Erro ao salvar: ' + e.message,
+            true
+        );
+
+    }finally{
+
+        reportSaving = false;
+
+        for(const el of $('report').elements){
+
+            el.disabled = reportLocked;
+
+        }
+
+    }
+
+    $('message').scrollIntoView({
+        block:'nearest'
+    });
+
+});
+
+/* ATUALIZAR AO RETORNAR PARA A PAGINA */
+
+window.addEventListener('pageshow',event=>{
+
+    if(event.persisted && current){
+
+        loadChecklistStatus();
+
+    }
+
+});
+
+document.addEventListener('visibilitychange',()=>{
+
+    if(
+        document.visibilityState === 'visible' &&
+        current
+    ){
+
+        loadChecklistStatus();
+
+    }
+
+});
+
+/* PROTEGER ALTERACOES NAO SALVAS */
+
+window.addEventListener('beforeunload',event=>{
+
+    if(reportDirty || reportSaving){
+
+        event.preventDefault();
+
+        event.returnValue = '';
+
+    }
+
+});
+
+/* INICIALIZACAO */
+
+init().catch(e=>{
+
+    message(
+        'Erro ao carregar: ' + e.message,
+        true
+    );
+
+});
+
+</script>
+
+</body>
+</html>
