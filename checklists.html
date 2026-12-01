@@ -421,6 +421,7 @@ async function init(){
             .select('id,status,completed_at')
             .eq('work_order_id',current.id)
             .eq('template_id',TEMPLATE_ID)
+            .eq('is_current',true)
             .maybeSingle()
     );
 

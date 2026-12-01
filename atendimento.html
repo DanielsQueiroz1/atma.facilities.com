@@ -193,6 +193,9 @@ h2{
 
 }
 
+#return-notice{background:#fff7ed;border:1px solid #fdba74;border-left:4px solid #c2410c;border-radius:8px;padding:16px;margin:16px 0;color:#7c2d12;}
+#return-notice[hidden]{display:none;}
+#return-reason{white-space:pre-wrap;overflow-wrap:anywhere;}
 </style>
 </head>
 
@@ -305,6 +308,12 @@ h2{
 <form id="report" hidden>
 
     <h2>Relatório técnico</h2>
+    <div id="return-notice" role="status" hidden>
+        <strong id="return-heading">Relatório devolvido para correção</strong>
+        <p id="return-reason"></p>
+        <small id="return-date"></small>
+        <p id="return-checklist"></p>
+    </div>
 
     <label for="diagnosis">
         Diagnóstico técnico
@@ -396,6 +405,37 @@ function check(result){
 
     return result.data;
 
+}
+
+/* JUSTIFICATIVA DA DEVOLUCAO VIGENTE */
+async function loadReturnNotice(){
+    $('return-notice').hidden = true;
+    if(!current || current.status !== 'in_progress' || reportLocked) return;
+    $('return-heading').textContent = 'Relatório devolvido para correção';
+    $('return-reason').textContent = '';
+    $('return-date').textContent = '';
+    $('return-checklist').textContent = '';
+    try{
+        const event = check(await supabase.from('work_order_status_history')
+            .select('previous_status,new_status,reason,created_at,event_sequence,changed_by')
+            .eq('work_order_id',current.id)
+            .order('event_sequence',{ascending:false}).limit(1).maybeSingle());
+        if(!event || event.previous_status !== 'waiting_approval' || event.new_status !== 'in_progress') return;
+        $('return-reason').textContent = event.reason || 'Justificativa não informada.';
+        $('return-date').textContent = 'Devolvido em: ' + new Date(event.created_at).toLocaleString('pt-BR',{timeZone:'America/Bahia'});
+        $('return-notice').hidden = false;
+        try{
+            const revisions = check(await supabase.from('checklist_executions')
+                .select('revision,status,revision_requested_at,revision_requested_by,revision_reason')
+                .eq('work_order_id',current.id).eq('is_current',true).gt('revision',0));
+            const matching = revisions.filter(e => e.revision_requested_by === event.changed_by && e.revision_reason === event.reason && new Date(e.revision_requested_at).getTime() === new Date(event.created_at).getTime());
+            $('return-checklist').textContent = matching.length ? (matching.some(e=>e.status !== 'completed') ? 'Checklist: revisão solicitada, pendente de conclusão.' : 'Checklist: revisão solicitada e concluída.') : 'Checklist: nenhuma revisão vinculada a esta devolução foi identificada.';
+        }catch(e){ $('return-checklist').textContent = 'Não foi possível consultar a revisão do checklist.'; }
+    }catch(e){
+        $('return-heading').textContent = 'Histórico indisponível';
+        $('return-reason').textContent = 'Não foi possível consultar a justificativa. Atualize a página para tentar novamente.';
+        $('return-notice').hidden = false;
+    }
 }
 
 /* CARREGAMENTO DO CHECKLIST */
@@ -887,6 +927,7 @@ async function init(){
 
     }
 
+    await loadReturnNotice();
     await loadChecklistStatus();
 
 }
@@ -1022,6 +1063,7 @@ $('submit-report').addEventListener('click', async ()=>{
         }));
         reportLocked = true;
         current.status = 'waiting_approval';
+        $('return-notice').hidden = true;
         $('status').textContent = 'Status: Aguardando aprovação';
         $('submit-report').textContent = 'Enviado para aprovação';
         $('checklist-button').disabled = true;
