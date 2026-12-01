@@ -189,7 +189,7 @@ th {
 
 .filters {
     display: grid;
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: 2fr 1fr 1fr;
     gap: 15px;
 }
 
@@ -399,6 +399,8 @@ placeholder="Ex.: Equipamento não está refrigerando">
 <input id="search"
 placeholder="Pesquisar OS, cliente ou título...">
 
+<select id="filterTechnician" aria-label="Filtrar por técnico" hidden></select>
+
 <select id="filterStatus">
     <option value="">Todos os status</option>
     <option value="open">Abertas</option>
@@ -420,6 +422,7 @@ placeholder="Pesquisar OS, cliente ou título...">
     <th>Cliente</th>
     <th>Equipamento</th>
     <th>Solicitação</th>
+    <th>Técnico responsável</th>
     <th>Prioridade</th>
     <th>Status</th>
     <th>Prazo</th>
@@ -500,6 +503,12 @@ function customerName(id) {
 
 function equipmentName(id) {
     return equipment.find(e => e.id === id)?.tag || '—';
+}
+
+function technicianName(id) {
+    if (!id) return 'Não atribuído';
+    if (id === currentUser.id) return profile.full_name;
+    return technicians.find(t => t.id === id)?.full_name || 'Atribuído';
 }
 
 function fillSelect(id, items, placeholder, label) {
@@ -584,6 +593,9 @@ async function iniciar() {
             t => t.full_name
         );
 
+        fillSelect('filterTechnician', technicians, 'Todos os técnicos', t => t.full_name);
+        $('filterTechnician').add(new Option('Sem técnico', '__unassigned'));
+        $('filterTechnician').hidden = false;
         filterEquipment();
     }
 
@@ -642,6 +654,7 @@ function renderizar() {
 
     const search = $('search').value.toLowerCase();
     const filter = $('filterStatus').value;
+    const techFilter = $('filterTechnician').value;
 
     const tbody = $('osList');
 
@@ -657,14 +670,15 @@ function renderizar() {
         ].join(' ').toLowerCase();
 
         return text.includes(search)
-            && (!filter || o.status === filter);
+            && (!filter || o.status === filter)
+            && (!techFilter || (techFilter === '__unassigned' ? !o.technician_id : o.technician_id === techFilter));
     });
 
     if (!filtered.length) {
 
         const cell = tbody.insertRow().insertCell();
 
-        cell.colSpan = 8;
+        cell.colSpan = 9;
         cell.textContent = 'Nenhuma OS encontrada.';
         return;
     }
@@ -678,6 +692,7 @@ function renderizar() {
             customerName(o.customer_id),
             equipmentName(o.equipment_id),
             o.title,
+            technicianName(o.technician_id),
             priorities[o.priority] || o.priority,
             statuses[o.status] || o.status,
             o.due_at
@@ -701,6 +716,18 @@ function renderizar() {
             button.onclick = () => editar(o);
 
             actions.appendChild(button);
+            if (['open', 'scheduled'].includes(o.status)) {
+                const assign = document.createElement('button');
+                assign.className = 'action';
+                assign.style.margin = '5px 0';
+                assign.textContent = o.technician_id ? 'Reatribuir técnico' : 'Atribuir técnico';
+                assign.onclick = () => {
+                    editar(o);
+                    $('technician_id').focus();
+                    message('Selecione o técnico e clique em Salvar alterações.', true);
+                };
+                actions.appendChild(assign);
+            }
         }
     });
 }
@@ -787,6 +814,18 @@ $('osForm').addEventListener('submit', async event => {
         return;
     }
 
+    if (payload.technician_id && !technicians.some(t => t.id === payload.technician_id)) {
+        message('Selecione um técnico válido.');
+        return;
+    }
+    if (payload.technician_id && payload.status === 'open') {
+        payload.status = 'scheduled';
+    }
+    if (payload.status === 'scheduled' && !payload.technician_id) {
+        message('Selecione um técnico para programar a OS.');
+        return;
+    }
+
     payload.due_at = $('due_at').value
         ? new Date($('due_at').value).toISOString()
         : null;
@@ -862,6 +901,7 @@ $('customer_id').addEventListener('change', filterEquipment);
 $('search').addEventListener('input', renderizar);
 
 $('filterStatus').addEventListener('change', renderizar);
+$('filterTechnician').addEventListener('change', renderizar);
 
 $('cancelEdit').addEventListener('click', limpar);
 
