@@ -246,7 +246,8 @@ th {
 
 <button disabled>Preventivas</button>
 <button disabled>Checklists</button>
-<button disabled>Relatórios</button>
+<a id="reportsMenu" href="./relatorios.html" hidden>Relatórios</a>
+<a id="techMenu" href="./tecnico.html" hidden>Meus atendimentos</a>
 <button disabled>Histórico</button>
 
 <a href="./clientes.html">Clientes</a>
@@ -356,8 +357,7 @@ placeholder="Ex.: Equipamento não está refrigerando">
     <option value="scheduled">Programada</option>
     <option value="in_progress">Em execução</option>
     <option value="waiting_material">Aguardando material</option>
-    <option value="waiting_approval">Aguardando aprovação</option>
-    <option value="completed">Concluída</option>
+
     <option value="cancelled">Cancelada</option>
 </select>
 </div>
@@ -557,6 +557,11 @@ async function iniciar() {
         throw new Error('Perfil sem permissão.');
     }
 
+    $('reportsMenu').hidden = profile.role !== 'manager';
+    $('reportsMenu').style.display = profile.role === 'manager' ? '' : 'none';
+    $('techMenu').hidden = profile.role !== 'technician';
+    $('techMenu').style.display = profile.role === 'technician' ? '' : 'none';
+
     $('userName').textContent = profile.full_name;
 
     $('formPanel').hidden = profile.role !== 'manager';
@@ -706,7 +711,40 @@ function renderizar() {
 
         const actions = row.insertCell();
 
+        if (profile.role === 'technician' && o.technician_id === currentUser.id) {
+            const button = document.createElement('button');
+            button.className = 'action';
+            if (o.status === 'in_progress') {
+                button.textContent = 'Continuar atendimento';
+                button.onclick = () => location.href = './atendimento.html?id=' + encodeURIComponent(o.id);
+                actions.appendChild(button);
+            } else if (['open', 'scheduled'].includes(o.status)) {
+                button.textContent = 'Iniciar atendimento';
+                button.onclick = async () => {
+                    if (!confirm('Iniciar ' + osNumber(o.os_number) + '?')) return;
+                    button.disabled = true;
+                    try {
+                        check(await supabase.rpc('start_work_order', {p_work_order_id: o.id}));
+                        location.href = './atendimento.html?id=' + encodeURIComponent(o.id);
+                    } catch (error) {
+                        message(error.message);
+                        button.disabled = false;
+                    }
+                };
+                actions.appendChild(button);
+            } else {
+                actions.textContent = 'Sem ação disponível';
+            }
+        }
         if (profile.role === 'manager') {
+            if (['waiting_approval', 'completed'].includes(o.status)) {
+                const review = document.createElement('button');
+                review.className = 'action';
+                review.textContent = o.status === 'completed' ? 'Visualizar relatório' : 'Analisar relatório';
+                review.onclick = () => location.href = './relatorios.html?os=' + encodeURIComponent(osNumber(o.os_number)) + '&status=' + (o.status === 'completed' ? 'approved' : 'submitted');
+                actions.appendChild(review);
+                return;
+            }
 
             const button = document.createElement('button');
 
@@ -804,6 +842,11 @@ $('osForm').addEventListener('submit', async event => {
         c.id === payload.customer_id && c.active
     )) {
         message('Selecione um cliente ativo.');
+        return;
+    }
+
+    if (['waiting_approval','completed'].includes(payload.status) || orders.some(o => o.id === editingId && ['waiting_approval','completed'].includes(o.status))) {
+        message('Use a central de relatórios para aprovação.');
         return;
     }
 

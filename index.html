@@ -459,7 +459,8 @@ footer {
 
         <button disabled>Preventivas</button>
         <button disabled>Checklists</button>
-        <button disabled>Relatórios</button>
+        <a id="reportsMenu" href="./relatorios.html" hidden>Relatórios</a>
+<a id="techMenu" href="./tecnico.html" hidden>Meus atendimentos</a>
         <button disabled>Histórico</button>
 
         <a href="./clientes.html">
@@ -708,6 +709,11 @@ async function iniciarSistema() {
         return;
 
     }
+
+    $('reportsMenu').hidden = profile.role !== 'manager';
+    $('reportsMenu').style.display = profile.role === 'manager' ? '' : 'none';
+    $('techMenu').hidden = profile.role !== 'technician';
+    $('techMenu').style.display = profile.role === 'technician' ? '' : 'none';
 
     $('userName').textContent =
         profile.full_name;

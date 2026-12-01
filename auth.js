@@ -48,7 +48,7 @@ form.addEventListener('submit', async (event) => {
         message.style.color = '#16803c';
         message.textContent = 'Login realizado com sucesso!';
 
-        window.location.replace('./index.html');
+        window.location.replace(profile.role === 'technician' ? './tecnico.html' : './index.html');
 
     } catch (error) {
 
