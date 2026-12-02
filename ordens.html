@@ -352,7 +352,7 @@ placeholder="Ex.: Equipamento não está refrigerando">
 
 <div>
 <label>Status automático</label>
-<select id="status" disabled>
+<select id="status">
     <option value="open">Aberta</option>
     <option value="scheduled">Programada</option>
     <option value="in_progress">Em execução</option>
@@ -607,6 +607,7 @@ async function iniciar() {
         filterEquipment();
     }
 
+    statusOptions();
     await carregarOrdens();
 
     $('loading').hidden = true;
@@ -789,9 +790,9 @@ function renderizar() {
                 assign.onclick = () => {
                     editar(o);
                     $('technician_id').disabled = false;
-                    $('assignButton').hidden = false;
+                    $('status').value = 'scheduled';
                     $('technician_id').focus();
-                    message('Selecione o técnico e clique em Confirmar atribuição.', true);
+                    message('Selecione o técnico e clique em Salvar alterações.', true);
                 };
                 actions.appendChild(assign);
             }
@@ -812,13 +813,19 @@ function localDate(value) {
     return local.toISOString().slice(0,16);
 }
 
+function statusOptions(order = null) {
+    const allowed = !order ? ['open','scheduled'] : [order.status, ...(order.status === 'open' && !order.started_at ? ['scheduled'] : []), ...(order.status === 'in_progress' ? ['waiting_material'] : []), ...(order.status === 'waiting_material' ? ['in_progress'] : []), 'cancelled'];
+    $('status').replaceChildren(...[...new Set(allowed)].map(v => new Option(statuses[v],v)));
+    $('status').value = order?.status || 'open';
+}
 function editar(order) {
 
     if (profile?.role !== 'manager' || ['completed','cancelled','waiting_approval'].includes(order.status)) return;
     editingId = order.id;
+    statusOptions(order);
     $('assignButton').hidden = true;
     $('technician_id').disabled = !['open','scheduled'].includes(order.status) || !!order.started_at;
-    $('assignButton').hidden = $('technician_id').disabled;
+    $('assignButton').hidden = true;
     ['customer_id','equipment_id','maintenance_type'].forEach(f => $(f).disabled = true);
 
     $('customer_id').value = order.customer_id;
@@ -834,7 +841,7 @@ function editar(order) {
     $('formTitle').textContent =
         'Editar ' + osNumber(order.os_number);
 
-    $('saveButton').textContent = 'Salvar dados administrativos';
+    $('saveButton').textContent = 'Salvar alterações';
     $('cancelEdit').hidden = false;
 
     $('formPanel').scrollIntoView({
@@ -849,6 +856,7 @@ function limpar() {
     $('technician_id').disabled = false;
     ['customer_id','equipment_id','maintenance_type'].forEach(f => $(f).disabled = false);
     $('osForm').reset();
+    statusOptions();
 
     filterEquipment();
 
@@ -884,18 +892,24 @@ $('osForm').addEventListener('submit', async event => {
 
         if (editingId) {
 
-            result = await supabase
-                .from('work_orders')
-                .update(payload)
-                .eq('id', editingId)
-                .in('status', ['open','scheduled','in_progress','waiting_material'])
-                .eq('organization_id', profile.organization_id)
-                .select('id,os_number')
-                .single();
+            const old = orders.find(o => o.id === editingId);
+            const target = $('status').value;
+            let reason = null;
+            if (target !== old.status && target !== 'scheduled') {
+                reason = prompt('Informe o motivo da alteração de status:');
+                if (!reason?.trim()) return;
+            }
+            result = await supabase.rpc('edit_work_order_manual_status', {
+                p_work_order_id: editingId, p_title: payload.title,
+                p_description: payload.description, p_priority: payload.priority,
+                p_due_at: payload.due_at, p_technician_id: $('technician_id').disabled ? old.technician_id : ($('technician_id').value || null),
+                p_status: target, p_reason: reason, p_expected_status: old.status
+            });
 
         } else {
 
-            result = await supabase.rpc('create_work_order_with_technician', {
+            result = await supabase.rpc('create_work_order_manual_status', {
+                p_status: $('status').value,
                 p_technician_id: $('technician_id').value || null,
                 p_customer_id: payload.customer_id,
                 p_equipment_id: payload.equipment_id,
@@ -946,9 +960,7 @@ $('assignButton').addEventListener('click', async () => {
     finally { $('assignButton').disabled = false; }
 });
 
-$('technician_id').addEventListener('change', () => {
-    if (!editingId) $('status').value = $('technician_id').value ? 'scheduled' : 'open';
-});
+
 $('customer_id').addEventListener('change', filterEquipment);
 
 $('search').addEventListener('input', renderizar);
