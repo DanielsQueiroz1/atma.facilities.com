@@ -371,6 +371,7 @@ h2{
         Salvar rascunho
     </button>
 
+    <button id="signature-button" type="button" hidden>Conferir e assinar relatório</button>
     <button id="submit-report" type="button" style="background:#16803c">
         Enviar para aprovação
     </button>
@@ -755,7 +756,8 @@ async function init(){
                 status,
                 started_at,
                 customer_id,
-                equipment_id
+                equipment_id,
+                signature_required
             `)
             .eq('technician_id',profile.id)
             .eq('organization_id',profile.organization_id)
@@ -914,6 +916,7 @@ async function init(){
 
     $('details').hidden = false;
     $('report').hidden = false;
+    $('signature-button').hidden = !current.signature_required;
 
     reportLocked = Boolean(
         r && r.status !== 'draft'
@@ -1037,10 +1040,19 @@ $('report').addEventListener('submit',async e=>{
 
 });
 
+$('signature-button').onclick=()=>{
+ if(!current || reportLocked || reportSaving) return;
+ if(reportDirty){message('Salve o rascunho antes de assinar.',true);return;}
+ location.href='./assinaturas.html?id='+encodeURIComponent(current.id);
+};
 /* ENVIAR RELATORIO PARA APROVACAO */
 
 $('submit-report').addEventListener('click', async ()=>{
     if(!current || reportLocked || reportSaving) return;
+    if(current.signature_required){
+        if(reportDirty){message('Salve o rascunho antes de assinar.',true);return;}
+        location.href='./assinaturas.html?id='+encodeURIComponent(current.id);return;
+    }
     const payload = {
         p_work_order_id: current.id,
         p_diagnosis: $('diagnosis').value.trim(),
