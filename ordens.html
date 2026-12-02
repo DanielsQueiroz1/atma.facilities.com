@@ -341,7 +341,8 @@ placeholder="Ex.: Equipamento não está refrigerando">
 
 <div>
 <label>Técnico responsável</label>
-<select id="technician_id" disabled></select>
+<select id="technician_id"></select>
+<small>Na edição, use Confirmar atribuição para salvar o técnico.</small>
 </div>
 
 <div>
@@ -350,7 +351,7 @@ placeholder="Ex.: Equipamento não está refrigerando">
 </div>
 
 <div>
-<label>Status</label>
+<label>Status automático</label>
 <select id="status" disabled>
     <option value="open">Aberta</option>
     <option value="scheduled">Programada</option>
@@ -780,7 +781,7 @@ function renderizar() {
                 };
                 actions.appendChild(action);
             });
-            if (['open', 'scheduled'].includes(o.status)) {
+            if (['open', 'scheduled'].includes(o.status) && !o.started_at) {
                 const assign = document.createElement('button');
                 assign.className = 'action';
                 assign.style.margin = '5px 0';
@@ -816,7 +817,8 @@ function editar(order) {
     if (profile?.role !== 'manager' || ['completed','cancelled','waiting_approval'].includes(order.status)) return;
     editingId = order.id;
     $('assignButton').hidden = true;
-    $('technician_id').disabled = true;
+    $('technician_id').disabled = !['open','scheduled'].includes(order.status) || !!order.started_at;
+    $('assignButton').hidden = $('technician_id').disabled;
     ['customer_id','equipment_id','maintenance_type'].forEach(f => $(f).disabled = true);
 
     $('customer_id').value = order.customer_id;
@@ -832,7 +834,7 @@ function editar(order) {
     $('formTitle').textContent =
         'Editar ' + osNumber(order.os_number);
 
-    $('saveButton').textContent = 'Salvar alterações';
+    $('saveButton').textContent = 'Salvar dados administrativos';
     $('cancelEdit').hidden = false;
 
     $('formPanel').scrollIntoView({
@@ -844,7 +846,7 @@ function limpar() {
 
     editingId = null;
     $('assignButton').hidden = true;
-    $('technician_id').disabled = true;
+    $('technician_id').disabled = false;
     ['customer_id','equipment_id','maintenance_type'].forEach(f => $(f).disabled = false);
     $('osForm').reset();
 
@@ -893,7 +895,8 @@ $('osForm').addEventListener('submit', async event => {
 
         } else {
 
-            result = await supabase.rpc('create_work_order', {
+            result = await supabase.rpc('create_work_order_with_technician', {
+                p_technician_id: $('technician_id').value || null,
                 p_customer_id: payload.customer_id,
                 p_equipment_id: payload.equipment_id,
                 p_title: payload.title,
@@ -943,6 +946,9 @@ $('assignButton').addEventListener('click', async () => {
     finally { $('assignButton').disabled = false; }
 });
 
+$('technician_id').addEventListener('change', () => {
+    if (!editingId) $('status').value = $('technician_id').value ? 'scheduled' : 'open';
+});
 $('customer_id').addEventListener('change', filterEquipment);
 
 $('search').addEventListener('input', renderizar);
