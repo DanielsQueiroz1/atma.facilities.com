@@ -303,6 +303,10 @@ h2{
 
 </section>
 
+<section id="photo-panel" hidden>
+<h2>Registro fotográfico</h2><p>Adicione evidências antes, durante e depois da manutenção.</p>
+<button id="photo-button" type="button">Abrir registro fotográfico</button>
+</section>
 <!-- RELATORIO TECNICO -->
 
 <form id="report" hidden>
@@ -699,6 +703,14 @@ $('checklist-button').addEventListener('click',()=>{
 
 });
 
+$('photo-button').addEventListener('click',()=>{
+    if(!current || reportSaving || reportLocked) return;
+    if(reportDirty){
+        message('Salve o rascunho antes de abrir as fotografias.',true);
+        return;
+    }
+    location.href='./fotos.html?id='+encodeURIComponent(current.id);
+});
 /* AUTENTICACAO E CARREGAMENTO DA OS */
 
 async function init(){
@@ -927,6 +939,8 @@ async function init(){
 
     }
 
+    $('photo-panel').hidden = false;
+    $('photo-button').disabled = reportLocked;
     await loadReturnNotice();
     await loadChecklistStatus();
 
@@ -1066,6 +1080,7 @@ $('submit-report').addEventListener('click', async ()=>{
         $('return-notice').hidden = true;
         $('status').textContent = 'Status: Aguardando aprovação';
         $('submit-report').textContent = 'Enviado para aprovação';
+        $('photo-button').disabled = true;
         $('checklist-button').disabled = true;
         message('Relatório enviado para aprovação com sucesso!');
     }catch(e){
